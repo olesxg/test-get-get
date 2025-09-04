@@ -154,12 +154,10 @@ python train.py \
 **Параметри:**
 - `file` (multipart/form-data): Файл зображення (JPEG/PNG, макс. 10MB)
 
-**Відповідь:**
+**Відповідь (згідно ТЗ):**
 ```json
 {
-  "probability": 0.8234,
-  "is_screenshot": true,
-  "confidence": "high"
+  "probability": 0.8234
 }
 ```
 
@@ -171,7 +169,7 @@ curl -X POST "http://localhost:8000/predict" \
      -F "file=@receipt.jpg"
 ```
 
-**Приклад відповіді згідно вимог:**
+**Приклад відповіді:**
 ```json
 {
   "probability": 0.85
@@ -180,8 +178,6 @@ curl -X POST "http://localhost:8000/predict" \
 
 **Поля відповіді:**
 - `probability` (float): Ймовірність що це знімок екрана [0.0-1.0]
-- `is_screenshot` (bool): True якщо ймовірність > 0.5
-- `confidence` (str): Рівень впевненості ("high", "medium", "low")
 
 ### GET /health
 
