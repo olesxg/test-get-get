@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Детектор знімків екрана чеків</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+        
+        .container {
+            background: white;
+            padding: 40px;
+            border-radius: 16px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+            max-width: 600px;
+            width: 100%;
+        }
+        
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+        
+        .header h1 {
+            color: #333;
+            font-size: 2.2em;
+            margin-bottom: 10px;
+        }
+        
+        .header p {
+            color: #666;
+            font-size: 1.1em;
+        }
+        
+        .upload-section {
+            border: 2px dashed #ddd;
+            border-radius: 12px;
+            padding: 40px;
+            text-align: center;
+            transition: all 0.3s ease;
+            margin-bottom: 20px;
+        }
+        
+        .upload-section:hover {
+            border-color: #667eea;
+            background-color: #f8f9ff;
+        }
+        
+        .upload-section.dragover {
+            border-color: #667eea;
+            background-color: #f0f4ff;
+        }
+        
+        .file-input {
+            display: none;
+        }
+        
+        .upload-button {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 12px 30px;
+            border: none;
+            border-radius: 8px;
+            font-size: 1.1em;
+            cursor: pointer;
+            transition: transform 0.2s ease;
+        }
+        
+        .upload-button:hover {
+            transform: translateY(-2px);
+        }
+        
+        .predict-button {
+            background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);
+            color: white;
+            padding: 15px 40px;
+            border: none;
+            border-radius: 8px;
+            font-size: 1.2em;
+            cursor: pointer;
+            width: 100%;
+            margin-top: 20px;
+            transition: transform 0.2s ease;
+            disabled: true;
+        }
+        
+        .predict-button:hover:not(:disabled) {
+            transform: translateY(-2px);
+        }
+        
+        .predict-button:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+        }
+        
+        .preview-section {
+            margin: 20px 0;
+            text-align: center;
+        }
+        
+        .preview-image {
+            max-width: 100%;
+            max-height: 300px;
+            border-radius: 8px;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+        }
+        
+        .result-section {
+            margin-top: 30px;
+            padding: 20px;
+            border-radius: 12px;
+            display: none;
+        }
+        
+        .result-success {
+            background-color: #f0f8ff;
+            border-left: 4px solid #667eea;
+        }
+        
+        .result-error {
+            background-color: #fff5f5;
+            border-left: 4px solid #e53e3e;
+            color: #c53030;
+        }
+        
+        .probability-display {
+            font-size: 1.4em;
+            font-weight: bold;
+            margin: 15px 0;
+        }
+        
+        .confidence-badge {
+            display: inline-block;
+            padding: 5px 12px;
+            border-radius: 20px;
+            font-size: 0.9em;
+            font-weight: bold;
+            margin-left: 10px;
+        }
+        
+        .confidence-high { background-color: #c6f6d5; color: #22543d; }
+        .confidence-medium { background-color: #faf089; color: #744210; }
+        .confidence-low { background-color: #fed7d7; color: #742a2a; }
+        
+        .loading {
+            text-align: center;
+            color: #667eea;
+            font-weight: bold;
+        }
+        
+        .file-info {
+            margin-top: 15px;
+            padding: 10px;
+            background-color: #f7fafc;
+            border-radius: 8px;
+            font-size: 0.9em;
+            color: #4a5568;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🧾 Детектор знімків екрана чеків</h1>
+            <p>Завантажте фото чека, щоб дізнатися чи це знімок екрана</p>
+        </div>
+        
+        <form id="uploadForm" enctype="multipart/form-data">
+            <div class="upload-section" id="uploadSection">
+                <div id="uploadContent">
+                    <p style="font-size: 1.2em; margin-bottom: 15px;">📤 Виберіть або перетягніть фото чека</p>
+                    <input type="file" id="fileInput" name="file" accept="image/*" class="file-input" required>
+                    <button type="button" class="upload-button" onclick="document.getElementById('fileInput').click()">
+                        Вибрати файл
+                    </button>
+                    <p style="margin-top: 15px; color: #666; font-size: 0.9em;">
+                        Підтримуються формати: JPEG, PNG (макс. 10MB)
+                    </p>
+                </div>
+            </div>
+            
+            <div id="fileInfo" class="file-info" style="display: none;">
+                <p><strong>Вибраний файл:</strong> <span id="fileName"></span></p>
+                <p><strong>Розмір:</strong> <span id="fileSize"></span></p>
+            </div>
+            
+            <div id="previewSection" class="preview-section" style="display: none;">
+                <img id="previewImage" class="preview-image" alt="Попередній перегляд">
+            </div>
+            
+            <button type="submit" id="predictButton" class="predict-button" disabled>
+                🔍 Аналізувати фото
+            </button>
+        </form>
+        
+        <div id="loading" class="loading" style="display: none;">
+            <p>⏳ Аналізую зображення...</p>
+        </div>
+        
+        <div id="resultSection" class="result-section">
+            <h3>📊 Результат аналізу:</h3>
+            <div class="probability-display">
+                Ймовірність знімка екрана: <span id="probabilityValue"></span>%
+                <span id="confidenceBadge" class="confidence-badge"></span>
+            </div>
+            <div id="resultDetails"></div>
+        </div>
+    </div>
+    
+    <script>
+        const fileInput = document.getElementById('fileInput');
+        const uploadSection = document.getElementById('uploadSection');
+        const previewSection = document.getElementById('previewSection');
+        const previewImage = document.getElementById('previewImage');
+        const predictButton = document.getElementById('predictButton');
+        const loadingDiv = document.getElementById('loading');
+        const resultSection = document.getElementById('resultSection');
+        const fileInfo = document.getElementById('fileInfo');
+        const fileName = document.getElementById('fileName');
+        const fileSize = document.getElementById('fileSize');
+        const uploadForm = document.getElementById('uploadForm');
+        
+        // Обробка вибору файлу
+        fileInput.addEventListener('change', handleFileSelect);
+        
+        // Drag & Drop функціональність
+        uploadSection.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadSection.classList.add('dragover');
+        });
+        
+        uploadSection.addEventListener('dragleave', () => {
+            uploadSection.classList.remove('dragover');
+        });
+        
+        uploadSection.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadSection.classList.remove('dragover');
+            
+            const files = e.dataTransfer.files;
+            if (files.length > 0) {
+                fileInput.files = files;
+                handleFileSelect();
+            }
+        });
+        
+        function handleFileSelect() {
+            const file = fileInput.files[0];
+            if (!file) return;
+            
+            // Показати інформацію про файл
+            fileName.textContent = file.name;
+            fileSize.textContent = formatFileSize(file.size);
+            fileInfo.style.display = 'block';
+            
+            // Показати попередній перегляд
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                previewImage.src = e.target.result;
+                previewSection.style.display = 'block';
+                predictButton.disabled = false;
+            };
+            reader.readAsDataURL(file);
+        }
+        
+        function formatFileSize(bytes) {
+            if (bytes === 0) return '0 Bytes';
+            const k = 1024;
+            const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+        }
+        
+        // Обробка відправки форми
+        uploadForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const file = fileInput.files[0];
+            if (!file) {
+                alert('Будь ласка, виберіть файл!');
+                return;
+            }
+            
+            // Показати індикатор завантаження
+            loadingDiv.style.display = 'block';
+            resultSection.style.display = 'none';
+            predictButton.disabled = true;
+            
+            try {
+                // Створення FormData
+                const formData = new FormData();
+                formData.append('file', file);
+                
+                // Відправка запиту до API
+                const response = await fetch('/predict', {
+                    method: 'POST',
+                    body: formData
+                });
+                
+                if (!response.ok) {
+                    const errorData = await response.json();
+                    throw new Error(errorData.detail || 'Помилка при аналізі зображення');
+                }
+                
+                const result = await response.json();
+                displayResult(result);
+                
+            } catch (error) {
+                displayError(error.message);
+            } finally {
+                loadingDiv.style.display = 'none';
+                predictButton.disabled = false;
+            }
+        });
+        
+        function displayResult(result) {
+            const probabilityValue = document.getElementById('probabilityValue');
+            const confidenceBadge = document.getElementById('confidenceBadge');
+            const resultDetails = document.getElementById('resultDetails');
+            
+            // Відображення ймовірності
+            probabilityValue.textContent = (result.probability * 100).toFixed(1);
+            
+            // Встановлення badge впевненості
+            confidenceBadge.textContent = getConfidenceText(result.confidence);
+            confidenceBadge.className = `confidence-badge confidence-${result.confidence}`;
+            
+            // Детальна інформація
+            const isScreenshot = result.is_screenshot;
+            const interpretation = isScreenshot 
+                ? "🖥️ Ймовірно це знімок екрана іншого пристрою"
+                : "📄 Ймовірно це фотографія паперового чека";
+            
+            resultDetails.innerHTML = `
+                <p style="margin-top: 15px; font-size: 1.1em;">
+                    <strong>Висновок:</strong> ${interpretation}
+                </p>
+                <div style="margin-top: 15px; padding: 15px; background-color: #f7fafc; border-radius: 8px;">
+                    <p><strong>Сирі дані:</strong></p>
+                    <pre style="margin-top: 10px; font-size: 0.9em;">${JSON.stringify(result, null, 2)}</pre>
+                </div>
+            `;
+            
+            // Показати результат
+            resultSection.className = 'result-section result-success';
+            resultSection.style.display = 'block';
+        }
+        
+        function displayError(errorMessage) {
+            const resultDetails = document.getElementById('resultDetails');
+            
+            resultDetails.innerHTML = `
+                <p><strong>Помилка:</strong> ${errorMessage}</p>
+                <p style="margin-top: 10px;">Перевірте що файл є валідним зображенням у форматі JPEG або PNG.</p>
+            `;
+            
+            // Показати помилку
+            resultSection.className = 'result-section result-error';
+            resultSection.style.display = 'block';
+        }
+        
+        function getConfidenceText(confidence) {
+            switch (confidence) {
+                case 'high': return 'Висока впевненість';
+                case 'medium': return 'Середня впевненість';
+                case 'low': return 'Низька впевненість';
+                default: return 'Невідомо';
+            }
+        }
+        
+        // Приховати результат при виборі нового файлу
+        fileInput.addEventListener('change', () => {
+            resultSection.style.display = 'none';
+        });
+    </script>
+</body>
+</html>
